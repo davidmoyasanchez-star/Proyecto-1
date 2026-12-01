@@ -20,9 +20,13 @@ Versión 3 - ¿Cómo hemos usado la IA?
 En esta tercera versión del proyecto la IA nos ha servido principalmente para mejorar exponencialmente la estética de la interfaz gráfica de Python, de manera que se aprovechara mucho mejor el espacio sobrante, que se viera mucho más organizada y con unos colores más amigables. La estética de la interfaz de esta versión 3 resulta mucho más clara y al usuario le resulta más fácil interactuar con ella ya que los botones y gráficas están más alineados y colocados. Además, en esta versión la IA nos ha ayudado a detectar errores en cuanto al movimiento orbital del satélite ya que algunas veces la gráfica quedaba congelada y también en cuanto a la filtración de comandos, alarmas y observaciones ya que al inicio de ese paso no se terminaba de filtrar todo como debía. 
 En definitiva, la IA nos ha seguido ayudando a mejorar esta versión en comparación con la anterior y ha sido una vez más un complemento eficaz y útil que nos ha ayudado a incrementar la calidad del proyecto en esta versión.
 
+Protocolo de aplicación
 
-
-
+La comunicación entre la estación de tierra y el satélite se realiza mediante tramas de texto en codificación UTF-8 terminadas con un salto de línea (\n), utilizando los dos puntos (:) como separador de campos.
+Mensajes de Tierra a Satélite (Comandos):
+La estación de tierra envía órdenes con la estructura CÓDIGO:VALOR. El comando 1:0 detiene el envío de temperatura y humedad, mientras que 1:1 lo reanuda. El comando 2:<ángulo> posiciona el servomotor en el ángulo indicado (por ejemplo, 2:45). De forma análoga, 3:0 y 3:1 detienen o reanudan el envío de lecturas de distancia. Para configurar los tiempos de muestreo, 4:<ms> modifica el periodo de envío de temperatura y humedad en milisegundos, y 5:<ms> hace lo mismo para los sensores de distancia. Finalmente, 6:0 y 6:1 seleccionan si la media de temperatura se calcula en Tierra o en el Satélite respectivamente, y 7:<valor> fija el límite de temperatura en grados centígrados para disparar la alarma en modo satélite.
+Mensajes de Satélite a Tierra (Telemetría y Errores):
+En condiciones normales, el satélite envía periódicamente una trama de 17 campos separados por dos puntos con la siguiente estructura exacta: 1:T:<temp>:H:<hum>:D1:<dist1>:D2:<dist2>:M:<media>:X:<posx>:Y:<posy>:Z:<posz>, donde se transmiten la temperatura (T), la humedad (H), las lecturas de los dos sensores de distancia (D1 y D2), la media calculada a bordo (M) y las coordenadas orbitales (X, Y, Z). Por otro lado, si ocurre algún fallo o anomalía, el satélite envía una trama corta con el formato error:<código>: el código 1 indica error de lectura de temperatura o humedad; el 2 error general de lectura del satélite; el 3 error general de distancia (siendo 31 fallo en el sensor 1 y 32 en el sensor 2); el 4 avisa de que se ha superado el límite de temperatura; y el 5 indica un error de comunicación con el satélite.
 
 
 

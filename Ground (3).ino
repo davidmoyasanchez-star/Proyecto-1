@@ -4,7 +4,7 @@ long int timer=5000;
 bool error=false;
 int timeout=5000;
 unsigned long ultimoMensaje = 0;
-const unsigned long TIMEOUT = 3000;
+const unsigned long TIMEOUT = 10000;
 bool stateled1 = LOW;
 const int led1=7;
 void setup() {

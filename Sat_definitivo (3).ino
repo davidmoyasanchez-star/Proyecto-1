@@ -15,6 +15,7 @@ unsigned long periodoHT=1000;
 unsigned long timerht=0;
 bool enviarht = true;
 bool error = false;
+bool corromper = false;   // para probar el checksum (si está en true, altera el mensaje)
 volatile int angulo=0;
 bool enviarDistancia = true;
 unsigned long periododist=40;
@@ -23,6 +24,20 @@ int fallosDist2=0;
 unsigned long ultimoEco1=0;
 unsigned long ultimoEco2=0;
 unsigned long timerErroresDist = 0;
+
+// Variables para la orbita
+const double G = 6.67430e-11;
+const double M = 5.97219e24;
+const double R_EARTH = 6371000;
+const double ALTITUDE = 400000;
+const double TIME_COMPRESSION = 90.0;
+
+double real_orbital_period;
+double r;
+
+double posX = 0;
+double posY = 0;
+double posZ = 0;
 
 bool modoSatelite = false;
 float ultimasTemp[10]; //(el array de las 10 últimas temperaturas)
@@ -64,6 +79,28 @@ int dist1 = 0;
 int dist2 = 0;
 bool turnoSensor1 = true;
 
+byte calcularChecksum(const String &msg) {
+  byte suma = 0;
+  for (unsigned int i = 0; i < msg.length(); i++) {
+    suma += (byte)msg[i];
+  }
+  return suma;
+}
+
+void enviarConChecksum(String msg) {
+  byte cs = calcularChecksum(msg);
+
+  if (corromper) {
+    int pos = random(msg.length());
+    msg.setCharAt(pos, msg[pos] ^ 0x01);
+  }
+
+  mySerial.print(msg);
+  mySerial.print('*');
+  if (cs < 16) mySerial.print('0');
+  mySerial.println(cs, HEX);
+}
+
 void ActualizarDistancias() {
 
   if (!enviarDistancia) {
@@ -100,6 +137,7 @@ bool esNumero(String str) {
 }
 
 void moverServo(){
+  servoMotor.attach(7);
   servoMotor.write(angulo);
   mySerial.println(angulo);
 }
@@ -119,6 +157,7 @@ void Recepcion() {
 
     String comando = orden.substring(0, separador);
     String valor = orden.substring(separador + 1);
+    servoMotor.detach();
 
     // Protocolo 1 -> Temperatura y humedad
     if (comando == "1") {
@@ -253,6 +292,9 @@ void Recepcion() {
     else if (comando=="7"){
         limiteSatelite=valor.toFloat();
     }
+    else if (comando == "8") {          // 8:1 = corromper, 8:0 = normal
+        corromper = (valor == "1");
+    }
     else {
       mySerial.println("Comando desconocido");
     }
@@ -290,6 +332,24 @@ void calc_media(){
   }
 }
 
+void calcularOrbita() {
+
+    double tiempo =
+    (millis()/1000.0)
+    *
+    TIME_COMPRESSION;
+
+    double anguloorbita =
+    2*PI*
+    (tiempo/real_orbital_period);
+
+    posX = r*cos(anguloorbita);
+
+    posY = r*sin(anguloorbita);
+
+    posZ = 0;
+}
+
 void Transmision() {
   ActualizarDistancias();
 
@@ -304,8 +364,9 @@ void Transmision() {
           timeout = millis() + 5000;
         }
         if (millis() >= timeout) {
-          mySerial.print("error:");
-          mySerial.println("1");
+          //mySerial.print("error:");
+          //mySerial.println("1");
+          enviarConChecksum("error:1");
           timeout=millis()+5000;
         }
         return;
@@ -337,28 +398,40 @@ void Transmision() {
       }
 
       if (fallosDist1 > 20 && millis() - ultimoEco1 > 5000) {
-          mySerial.println("error:31");
+          //mySerial.println("error:31");
+          enviarConChecksum("error:31");
       }
       if (fallosDist2 > 20 && millis() - ultimoEco2 > 5000){
-        mySerial.println("error:32");
+        //mySerial.println("error:32");
+        enviarConChecksum("error:32");
       }
   }
 
   if (millis() >= timerEnvio && error==false) {
     calc_media();
-    mySerial.print(1); // Heartbeat
-    mySerial.print(":T:");
-    mySerial.print(t);
-    mySerial.print(":H:");
-    mySerial.print(h);
-    mySerial.print(":D1:");
-    mySerial.print(dist1);
-    mySerial.print(":D2:");
-    mySerial.print(dist2);
-    mySerial.print(":M:");
-    mySerial.println(mediaTemp);
+    calcularOrbita();
+    //mySerial.print(":T:");
+    //mySerial.print(t);
+    //mySerial.print(":H:");
+    //mySerial.print(h);
+    //mySerial.print(":D1:");
+    //mySerial.print(dist1);
+    //mySerial.print(":D2:");
+    //mySerial.print(dist2);
+    //mySerial.print(":M:");
+    //mySerial.print(mediaTemp);
+    //mySerial.print(":X:");
+    //mySerial.print(posX);
+    //mySerial.print(":Y:");
+    //mySerial.print(posY);
+    //mySerial.print(":Z:");
+    //mySerial.println(posZ);
+    String msg = "1:T:" + String(t) + ":H:" + String(h) +
+                 ":D1:" + String(dist1) + ":D2:" + String(dist2) +
+                 ":M:" + String(mediaTemp) + ":X:" + String(posX) + ":Y:" + String (posY) + ":Z:" + String(posZ);
+    enviarConChecksum(msg);
 
-    timerEnvio = millis() + 1000;
+    timerEnvio = millis() + 5000;
   }
 }
 
@@ -376,6 +449,11 @@ void setup() {
   // Motor del sensor de ultrasonido
   servoMotor.attach(7);
   servoMotor.write(angulo);
+
+  r = R_EARTH + ALTITUDE;
+  real_orbital_period =
+  2 * PI *
+  sqrt(pow(r,3)/(G*M));
 }
 
 void loop() {

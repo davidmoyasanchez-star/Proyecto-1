@@ -158,143 +158,285 @@ def draw_earth_slice(z):
 
 
 def reception():
-    global running, contador_alarma, alarma_activa, media_actual
+    global running
+    global contador_alarma
+    global alarma_activa
+    global media_actual
 
     while running:
+
         if mySerial is None:
             time.sleep(0.1)
             continue
-        print("asd")
-        if mySerial.in_waiting > 0: # Si recibe informacion
-            # Antes era utf-8, pero si un bit se corrompe puede salir un byte raro que utf-8 no sabe leer y el hilo de recepcion petaba. Con latin-1 no falla
-            # nunca, y ademas cada caracter es 1 byte, igual que en el Arduino
+
+        if mySerial.in_waiting <= 0:
+            time.sleep(0.01)
+            continue
+
+        try:
             received = mySerial.readline().decode('latin-1').rstrip()
 
-            # ----- Comprobacion del checksum -----
-            # Los mensajes que genera el propio Ground (error:5 y "Orden enviada")
-            # no han pasado por el enlace con el satelite, asi que no llevan checksum
-            if not (received.startswith("error:5") or received.startswith("Orden enviada")):
+            if len(received) == 0:
+                continue
+
+            # --------------------
+            # Comprobación checksum
+            # --------------------
+
+            if not (
+                received.startswith("error:5")
+                or received.startswith("Orden enviada")
+            ):
+
                 ok, cuerpo = verificar_checksum(received)
 
                 if not ok:
-                    # Mensaje corrupto: lo avisamos, lo apuntamos en el registro
-                    # y pasamos al siguiente sin usarlo (asi no ensucia las graficas)
-                    print(f"Checksum incorrecto, mensaje descartado: {received}")
-                    consola(f"Checksum incorrecto, mensaje descartado: {received}")
-                    registrar_evento("ALARMA", f"Checksum incorrecto: {received}")
+                    consola(
+                        f"Checksum incorrecto, mensaje descartado: {received}"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        f"Checksum incorrecto: {received}"
+                    )
+
                     continue
 
-                # Si esta bien, nos quedamos con el mensaje SIN el "*A7" del final
-                # para que el resto del codigo funcione igual que antes
                 received = cuerpo
-            # ----- Fin checksum -----
-            trozos = received.split(':')
 
-            if len(trozos) < 17: # 1:T:temp:H:hum:D1:dist1:D2:dist2:M:media:X:posx:Y:posy:Z:posz
-                if (trozos[0].strip()=="error"):
-                    if (trozos[1].strip()=="1"):
-                        print("Error de lectura de temperatura/humedad")
-                        consola("Error de lectura de temperatura/humedad")
-                        registrar_evento("ALARMA", "Error de lectura de temperatura/humedad")
-                        alarma_activa = True
-                    elif (trozos[1].strip()=="2"):
-                        print("Error de lectura del satelite")
-                        consola("Error de lectura del satelite")
-                        registrar_evento("ALARMA", "Error de lectura del satelite")
-                        alarma_activa=True
-                    elif (trozos[1].strip()=="3"):
-                        print("Error de lectura de distancia")
-                        consola("Error de lectura de distancia")
-                        registrar_evento("ALARMA", "Error de lectura de distancia")
-                        alarma_activa=True
-                    elif (trozos[1].strip()=="31"):
-                        print("Error con el sensor de distancia 1")
-                        consola("Error con el sensor de distancia 1")
-                        registrar_evento("ALARMA", "Error con el sensor de distancia 1")
-                        alarma_activa=True
-                    elif (trozos[1].strip()=="32"):
-                        print("Error con el sensor de distancia 2")
-                        consola("Error con el sensor de distancia 2")
-                        registrar_evento("ALARMA", "Error con el sensor de distancia 2")
-                        alarma_activa=True
-                    elif (trozos[1].strip()=="4"): # No es realmente un error pero no queria añadir otro tipo de mensaje que fuera alarma:123
-                        contador_alarma = contador_alarma+1 
-                        if contador_alarma >= 3:
-                            alarma_activa = True
-                            consola("Alerta, temperatura limite superada 3 veces!")
-                            registrar_evento("ALARMA", "Alerta, temperatura limite superada 3 veces")
-                    elif (trozos[1].strip()=="5"):
-                        print("Error de comunicacion con el satelite")
-                        consola("Error de comunicacion con el satelite")
-                        registrar_evento("ALARMA", "Error de comunicacion con el satelite")
-                        alarma_activa=True
-                    else:
-                        print("Error no identificado")
-                        consola("Error no identificado")
-                else:
-                    print(f"Línea inválida recibida: {received}")
-                    print(trozos)
-                    consola(f"Línea inválida recibida: {received}")
-                    registrar_evento("ALARMA", f"Mensaje corrupto: {received}")
+            # --------------------
+            # Heartbeat
+            # --------------------
+
+            if received == "HB":
+
+                print("Heartbeat recibido")
+                consola("Heartbeat recibido")
                 continue
 
-            if(trozos[1].strip() != "T" or trozos[3].strip() != "H" or trozos[5].strip() != "D1" or trozos[7].strip() != "D2" or trozos[9].strip() != "M" or trozos[11].strip() != "X" or trozos[13].strip() != "Y" or trozos[15].strip() != "Z"):
-                print(f"Formato de línea inválido: {received}")
-                consola(f"Formato de línea inválido: {received}")
-                registrar_evento("ALARMA", f"Mensaje corrupto (formato inválido): {received}")
+            # --------------------
+            # Mensajes de error
+            # --------------------
+
+            if received.startswith("error:"):
+
+                codigo = received.split(":")[1]
+
+                if codigo == "1":
+
+                    consola(
+                        "Error de lectura de temperatura/humedad"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        "Error de lectura de temperatura/humedad"
+                    )
+
+                    alarma_activa = True
+
+                elif codigo == "31":
+
+                    consola(
+                        "Error con el sensor de distancia 1"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        "Error con el sensor de distancia 1"
+                    )
+
+                    alarma_activa = True
+
+                elif codigo == "32":
+
+                    consola(
+                        "Error con el sensor de distancia 2"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        "Error con el sensor de distancia 2"
+                    )
+
+                    alarma_activa = True
+
+                elif codigo == "4":
+
+                    consola(
+                        "Alarma de temperatura elevada"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        "Temperatura por encima del límite"
+                    )
+
+                    alarma_activa = True
+
+                elif codigo == "5":
+
+                    consola(
+                        "Error de comunicación con el satélite"
+                    )
+
+                    registrar_evento(
+                        "ALARMA",
+                        "Error de comunicación con el satélite"
+                    )
+
+                    alarma_activa = True
+
                 continue
 
-            else:
-                temp = trozos[2].strip()
-                hum = trozos[4].strip()
-                dist1 = trozos[6].strip()
-                dist2=trozos[8].strip()
-                x = trozos[12].strip()
-                y = trozos[14].strip()
-                z = trozos[16].strip()
-                
+            # --------------------
+            # Telemetría Temperatura y Humedad
+            # --------------------
 
-            try:
-                Temperaturas.append(float(temp))
-                Distancias1.append(float(dist1))
-                Distancias2.append(float(dist2))
-                OrbitX.append(float(x))
-                OrbitY.append(float(y))
-                OrbitZ.append(float(z))
-                # Para quedarse unicamente con las 500 ultimas lecturas.
-                OrbitX[:] = OrbitX[-500:]
-                OrbitY[:] = OrbitY[-500:]
-                OrbitZ[:] = OrbitZ[-500:]
-                if (modo_calculo=="TIERRA"): # Calculo de la media en Tierra
-                    ultimas=Temperaturas[-10:]
-                    if (len(ultimas)>0):
-                        media_actual=sum(ultimas)/len(ultimas)
+            if received.startswith("T:"):
+
+                try:
+
+                    trozos = received.split(":")
+
+                    temp = float(trozos[1])
+                    hum = float(trozos[3])
+                    media_sat = float(trozos[5])
+                    Temperaturas.append(temp)
+
+                    if (modo_calculo == "TIERRA"):
+                        ultimas=Temperaturas[-10:]
+                        if (len(ultimas)>0):
+                            media_actual =sum (ultimas)/len(ultimas)
+                            Medias_Temp.append(media_actual)
+                            consola(
+                                                    f"Temperatura={temp}°C "
+                                                    f"Humedad={hum}% "
+                                                    f"Media={media_sat:.2f}"
+                                                )
+
+                    elif (modo_calculo=="SATELITE"):
+                        media_actual=float(trozos[5].strip())
                         Medias_Temp.append(media_actual)
+                        consola(
+                                                f"Temperatura={temp}°C "
+                                                f"Humedad={hum}% "
+                                                f"Media={media_actual:.2f}"
+                                            )
 
-                elif (modo_calculo=="SATELITE"):
-                    media_actual=float(trozos[10].strip())
-                    Medias_Temp.append(media_actual)
-                if media_actual is not None:
-                    if (media_actual>limite_alarma):
-                        contador_alarma = contador_alarma+1
-                        if contador_alarma >= 3:
-                            registrar_evento("ALARMA", f"Temperatura excesiva: media {media_actual:.2f} > {limite_alarma}")
-                            alarma_activa = True
-                    else: 
+                    if (media_actual is not None) or (media_sat is not None):
+                        if (media_actual>limite_alarma):
+                            contador_alarma = contador_alarma+1
+                            if contador_alarma >= 3:
+                                registrar_evento("ALARMA", f"Temperatura excesiva: media {media_actual:.2f} > {limite_alarma}")
+                                alarma_activa = True
+                        else: 
+                            contador_alarma=0
+                            alarma_activa=False
+                    else:
                         contador_alarma=0
                         alarma_activa=False
-                else:
-                    contador_alarma=0
-                    alarma_activa=False
 
-            except ValueError:
-                print(f"Dato inválido: {received}")
-                consola(f"Dato inválido: {received}")
+                    if (media_sat > limite_alarma) or (media_actual > limite_alarma):
+
+                        contador_alarma += 1
+
+                        if contador_alarma >= 3:
+
+                            alarma_activa = True
+                            if (modo_calculo == "TIERRA"):
+                                registrar_evento(
+                                    "ALARMA",
+                                    f"Media {media_actual:.2f} > "
+                                    f"{limite_alarma}"
+                                )
+                            elif (modo_calculo == "SATELITE"):
+                                registrar_evento(
+                                    "ALARMA",
+                                    f"Media {media_sat:.2f} > "
+                                    f"{limite_alarma}"
+                                )
+                    else:
+
+                        contador_alarma = 0
+                        alarma_activa = False
+
+                except Exception:
+
+                    consola(
+                        f"Telemetría térmica inválida: {received}"
+                    )
+
                 continue
 
-            print('Temperatura: ' + temp + ' Humedad: ' + hum + ' Distancia1: ' + dist1 + ' Distancia2: ' + dist2 + ' Media:' + str(media_actual) + ' X:' + str(x) + ' Y:' + str(y) + ' Z:' + str(z))
-            consola('Temperatura: ' + temp + ' Humedad: ' + hum + ' Distancia1: ' + dist1 + ' Distancia2: ' + dist2 + ' Media:' + str(media_actual) + ' X:' + str(x) + ' Y:' + str(y) + ' Z:' + str(z))
+            # --------------------
+            # Telemetría distancia
+            # --------------------
 
+            if received.startswith("D1:"):
+
+                try:
+
+                    trozos = received.split(":")
+
+                    dist1 = float(trozos[1])
+                    dist2 = float(trozos[3])
+
+                    Distancias1.append(dist1)
+                    Distancias2.append(dist2)
+
+                    consola(
+                        f"Dist1={dist1} cm "
+                        f"Dist2={dist2} cm"
+                    )
+
+                except Exception:
+
+                    consola(
+                        f"Telemetría distancia inválida: {received}"
+                    )
+
+                continue
+
+            # Telemetría órbita
+   
+            if received.startswith("X:"):
+                try:
+                    trozos = received.split(":")
+
+                    x = float(trozos[1]) * 1000  # Convertir de km a m
+                    y = float(trozos[3]) * 1000  # Convertir de km a m
+                    z = float(trozos[5]) * 1000  # Convertir de km a m
+                    consola(
+                            f"X={x} "
+                            f"Y={y} "
+                            f"Z={z}")
+
+                    OrbitX.append(x)
+                    OrbitY.append(y)
+                    OrbitZ.append(z)
+
+                    OrbitX[:] = OrbitX[-500:]
+                    OrbitY[:] = OrbitY[-500:]
+                    OrbitZ[:] = OrbitZ[-500:]
+
+                except Exception:
+
+                    consola(
+                        f"Telemetría órbita inválida: {received}")
+                continue
+
+            # --------------------
+            # Mensajes informativos
+            # --------------------
+
+            consola(received)
+
+        except Exception as e:
+
+            consola(
+                f"Error recepción: {e}"
+            )
 
 def EntrarClick(): # Enviar texto al puerto serie
     orden = fraseEntry.get()

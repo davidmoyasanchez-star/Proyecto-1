@@ -10,20 +10,42 @@ SoftwareSerial mySerial(10, 11); // RX, TX
 DHT dht(DHTPIN, DHTTYPE);
 
 unsigned long timeout= 5000;
-unsigned long timerEnvio=0;
-unsigned long periodoHT=1000;
+
+// Periodos
+unsigned long periodoLecturaHT = 1000;
+
+unsigned long periodoMsgHT   = 10000;
+unsigned long periodoMsgDIST = 10000;
+unsigned long periodoMsgORB  = 10000;
+unsigned long periodoMsgHB   = 10000;
+
+// Temporizadores
+unsigned long timerLecturaHT = 0;
+
+unsigned long timerMsgHT   = 0;
+unsigned long timerMsgDIST = 100;
+unsigned long timerMsgORB  = 200;
+unsigned long timerMsgHB   = 300;
+
 unsigned long timerht=0;
 bool enviarht = true;
 bool error = false;
 bool corromper = false;   // para probar el checksum (si está en true, altera el mensaje)
-volatile int angulo=0;
+int angulo=0;
 bool enviarDistancia = true;
 unsigned long periododist=40;
 int fallosDist1=0;
 int fallosDist2=0;
 unsigned long ultimoEco1=0;
 unsigned long ultimoEco2=0;
+
 unsigned long timerErroresDist = 0;
+
+// Variables para que los errores no se envien constantemente y solo la primera vez
+bool errorDist1Enviado = false;
+bool errorDist2Enviado = false;
+bool errorDHTEnviado = false;
+bool errorTempEnviado = false;
 
 // Variables para la orbita
 const double G = 6.67430e-11;
@@ -136,10 +158,8 @@ bool esNumero(String str) {
   return true;
 }
 
-void moverServo(){
-  servoMotor.attach(7);
+void moverServo() {
   servoMotor.write(angulo);
-  mySerial.println(angulo);
 }
 
 void Recepcion() {
@@ -147,31 +167,41 @@ void Recepcion() {
 
     String orden = mySerial.readStringUntil('\n');
     orden.trim();
+    Serial.print("RECIBIDO=");
+    Serial.println(orden);
+
 
     int separador = orden.indexOf(':');
 
     if (separador == -1) {
-      mySerial.println("Formato invalido");
+
+      String msg =
+      "FORMATO:" + orden;
+
+      enviarConChecksum(msg);
+
       return;
     }
 
     String comando = orden.substring(0, separador);
     String valor = orden.substring(separador + 1);
-    servoMotor.detach();
 
     // Protocolo 1 -> Temperatura y humedad
     if (comando == "1") {
 
       if (valor == "0") {
         enviarht = false;
-        mySerial.println("HT detenido");
+        String msg=("HT detenido");
+        enviarConChecksum(msg);
       }
       else if (valor == "1") {
         enviarht = true;
-        mySerial.println("HT reanudado");
+        String msg=("HT reanudado");
+        enviarConChecksum(msg);
       }
       else {
-        mySerial.println("Valor invalido");
+        String msg=("Valor invalido");
+        enviarConChecksum(msg);
       }
 
     }
@@ -186,17 +216,20 @@ void Recepcion() {
         if (nuevoAngulo >= 0 && nuevoAngulo <= 180) {
           angulo = nuevoAngulo;
           moverServo();
-
-          mySerial.print("Servo=");
-          mySerial.println(angulo);
+          String msg = "Servo:" + String(angulo);
+          //mySerial.print("Servo=");
+          //mySerial.println(angulo);
+          enviarConChecksum(msg);
         }
         else {
-          mySerial.println("Angulo fuera de rango");
+          String msg=("Angulo fuera de rango");
+          enviarConChecksum(msg);
         }
 
       }
       else {
-        mySerial.println("Angulo invalido");
+        String msg=("Angulo invalido");
+        enviarConChecksum(msg);
       }
 
     }
@@ -206,14 +239,17 @@ void Recepcion() {
 
       if (valor == "0") {
         enviarDistancia = false;
-        mySerial.println("Distancia detenida");
+        String msg=("Distancia detenida");
+        enviarConChecksum(msg);
       }
       else if (valor == "1") {
         enviarDistancia = true;
-        mySerial.println("Distancia reanudada");
+        String msg=("Distancia reanudada");
+        enviarConChecksum(msg);
       }
       else {
-        mySerial.println("Valor invalido");
+        String msg=("Valor invalido");
+        enviarConChecksum(msg);
       }
 
     }
@@ -223,20 +259,20 @@ void Recepcion() {
         unsigned long nuevoPeriodo = valor.toInt();
 
         // Limites de seguridad
-        if (nuevoPeriodo >= 100 && nuevoPeriodo <= 60000) {
+        if (nuevoPeriodo >= 1000 && nuevoPeriodo <= 60000) {
 
-          periodoHT = nuevoPeriodo;
-
-          mySerial.print("Periodo HT=");
-          mySerial.print(periodoHT);
-          mySerial.println(" ms");
+          periodoMsgHT = nuevoPeriodo;
+          String msg = "Periodo HT=" + String(periodoMsgHT) + " ms";
+          enviarConChecksum(msg);
         }
         else {
-          mySerial.println("Periodo fuera de rango");
+          String msg=("Periodo fuera de rango");
+          enviarConChecksum(msg);
         }
       }
       else {
-        mySerial.println("Periodo invalido");
+        String msg=("Periodo invalido");
+        enviarConChecksum(msg);
       }
     }
     else if(comando=="5"){
@@ -245,27 +281,27 @@ void Recepcion() {
         unsigned long nuevoPeriodo = valor.toInt();
 
         // Limites de seguridad
-        if (nuevoPeriodo >= 10 && nuevoPeriodo <= 60000) {
+        if (nuevoPeriodo >= 1000 && nuevoPeriodo <= 60000) {
 
-          periododist = nuevoPeriodo;
-
-          mySerial.print("Periodo Dist=");
-          mySerial.print(periododist);
-          mySerial.println(" ms");
+          periodoMsgDIST = nuevoPeriodo;
+          String msg= "Periodo Dist=" + String(periodoMsgDIST) + " ms";
+          enviarConChecksum(msg);
         }
         else {
-          mySerial.println("Periodo fuera de rango");
+          String msg=("Periodo fuera de rango");
+          enviarConChecksum(msg);
         }
       }
       else {
-        mySerial.println("Periodo invalido");
+        String msg=("Periodo invalido");
+        enviarConChecksum(msg);
       }
     }
     else if (comando=="6"){
       if (valor=="0"){
-        mySerial.println("Modo Tierra");
         modoSatelite=false;
-        mySerial.println("RECIBIDO MODO_TIERRA");
+        String msg="Recibido, cambiando a Modo Tierra";
+        enviarConChecksum(msg);
         // Resetear los datos necesarios para calcular la media.
         numMuestras = 0;
         indiceTemp = 0;
@@ -276,7 +312,8 @@ void Recepcion() {
         }
       }
       else if (valor=="1"){
-        mySerial.println("Modo Satelite");
+        String msg=("Recibido, cambiando a modo Satelite");
+        enviarConChecksum(msg);
         numMuestras = 0;
         indiceTemp = 0;
         consecutivosSat = 0;
@@ -286,17 +323,19 @@ void Recepcion() {
             ultimasTemp[i]=0;
         }
         modoSatelite=true;
-        mySerial.println("RECIBIDO MODO_SATELITE");
       }
     }
     else if (comando=="7"){
         limiteSatelite=valor.toFloat();
+        String msg="Limite actualizado: " + String(limiteSatelite);
+        enviarConChecksum(msg);
     }
     else if (comando == "8") {          // 8:1 = corromper, 8:0 = normal
         corromper = (valor == "1");
     }
     else {
-      mySerial.println("Comando desconocido");
+      String msg=("Comando desconocido");
+      enviarConChecksum(msg);
     }
   }
 }
@@ -320,11 +359,14 @@ void calc_media(){
       // 3.Comprobamos la alarma inmediata (3 consecutivas > límite)
       if (mediaTemp > limiteSatelite) {
         consecutivosSat++;
-        if (consecutivosSat >= 3) {
+        if (consecutivosSat >= 3 && !errorTempEnviado) {
+          enviarConChecksum("error:4");
+          errorTempEnviado = true;
         }
       } 
       else {
-        consecutivosSat = 0;      
+        consecutivosSat = 0;
+        errorTempEnviado = false;      
       }
   }
   else {
@@ -351,89 +393,155 @@ void calcularOrbita() {
 }
 
 void Transmision() {
-  ActualizarDistancias();
 
-  if (enviarht) {
-    if (millis() >= timerht) {
-      t = dht.readTemperature();
-      h = dht.readHumidity();
-      timerht=millis()+periodoHT;
-      if (isnan(t) || isnan(h)) {
-        if (!error) {
-          error = true;
-          timeout = millis() + 5000;
+    ActualizarDistancias();
+
+    // Lectura DHT
+
+    if (enviarht || !enviarht) {
+
+        if (millis() >= timerLecturaHT) {
+
+            t = dht.readTemperature();
+            h = dht.readHumidity();
+
+            timerLecturaHT = millis() + periodoLecturaHT;
+
+            if (isnan(t) || isnan(h)) {
+
+                error = true;
+
+                if (!errorDHTEnviado) {
+
+                    enviarConChecksum("error:1");
+
+                    errorDHTEnviado = true;
+                }
+
+            }
+            else {
+
+                error = false;
+                errorDHTEnviado = false;
+            }
         }
-        if (millis() >= timeout) {
-          //mySerial.print("error:");
-          //mySerial.println("1");
-          enviarConChecksum("error:1");
-          timeout=millis()+5000;
-        }
-        return;
-      }
-      error = false;
     }
-  } else {
-    t = 0;
-    h = 0;
-  }
-  if (millis() >= timerErroresDist) {
+    else {
 
-      timerErroresDist = millis() + 1000;
+        t = 0;
+        h = 0;
+    }
 
-      if (dist1 > 0) {
-          fallosDist1 = 0;
-          ultimoEco1 = millis();
-      }
-      else {
-          fallosDist1++;
-      }
+    // Comprobación sensores distancia
 
-      if (dist2 > 0) {
-          fallosDist2 = 0;
-          ultimoEco2 = millis();
-      }
-      else {
-          fallosDist2++;
-      }
+    if (millis() >= timerErroresDist) {
 
-      if (fallosDist1 > 20 && millis() - ultimoEco1 > 5000) {
-          //mySerial.println("error:31");
-          enviarConChecksum("error:31");
-      }
-      if (fallosDist2 > 20 && millis() - ultimoEco2 > 5000){
-        //mySerial.println("error:32");
-        enviarConChecksum("error:32");
-      }
-  }
+        timerErroresDist = millis() + 1000;
 
-  if (millis() >= timerEnvio && error==false) {
+        if (dist1 > 0) {
+
+            fallosDist1 = 0;
+            ultimoEco1 = millis();
+            errorDist1Enviado = false;
+        }
+        else {
+
+            fallosDist1++;
+        }
+
+        if (dist2 > 0) {
+
+            fallosDist2 = 0;
+            ultimoEco2 = millis();
+            errorDist2Enviado = false;
+        }
+        else {
+
+            fallosDist2++;
+        }
+
+        if ((fallosDist1 > 20) &&
+            (millis() - ultimoEco1 > 5000) &&
+            !errorDist1Enviado) {
+
+            enviarConChecksum("error:31");
+
+            errorDist1Enviado = true;
+        }
+
+        if ((fallosDist2 > 20) &&
+            (millis() - ultimoEco2 > 5000) &&
+            !errorDist2Enviado) {
+
+            enviarConChecksum("error:32");
+
+            errorDist2Enviado = true;
+        }
+    }
+
+    // Cálculos
+
     calc_media();
     calcularOrbita();
-    //mySerial.print(":T:");
-    //mySerial.print(t);
-    //mySerial.print(":H:");
-    //mySerial.print(h);
-    //mySerial.print(":D1:");
-    //mySerial.print(dist1);
-    //mySerial.print(":D2:");
-    //mySerial.print(dist2);
-    //mySerial.print(":M:");
-    //mySerial.print(mediaTemp);
-    //mySerial.print(":X:");
-    //mySerial.print(posX);
-    //mySerial.print(":Y:");
-    //mySerial.print(posY);
-    //mySerial.print(":Z:");
-    //mySerial.println(posZ);
-    String msg = "1:T:" + String(t) + ":H:" + String(h) +
-                 ":D1:" + String(dist1) + ":D2:" + String(dist2) +
-                 ":M:" + String(mediaTemp) + ":X:" + String(posX) + ":Y:" + String (posY) + ":Z:" + String(posZ);
-    enviarConChecksum(msg);
 
-    timerEnvio = millis() + 5000;
-  }
+    // Telemetría DHT
+
+    if ((millis() >= timerMsgHT &&
+        !errorDHTEnviado && enviarht)) {
+
+        String ht =
+        "T:" + String(t) +
+        ":H:" + String(h) +
+        ":M:" + String(mediaTemp);
+
+        enviarConChecksum(ht);
+
+        timerMsgHT =
+        millis() + periodoMsgHT;
+    }
+
+    // Telemetría Distancia
+
+    if (millis() >= timerMsgDIST) {
+
+        String dist =
+        "D1:" + String(dist1) +
+        ":D2:" + String(dist2);
+
+        enviarConChecksum(dist);
+
+        timerMsgDIST =
+        millis() + periodoMsgDIST;
+    }
+
+    // Telemetría Órbita
+
+    if (millis() >= timerMsgORB) {
+
+       String orb =
+        "X:" + String(posX/1000.0,0) +
+        ":Y:" + String(posY/1000.0,0) +
+        ":Z:" + String(posZ/1000.0,0);
+
+        enviarConChecksum(orb);
+
+        timerMsgORB =
+        millis() + periodoMsgORB;
+    }
+
+    // Heartbeat
+
+    if (millis() >= timerMsgHB) {
+
+        enviarConChecksum("HB");
+
+        timerMsgHB =
+        millis() + periodoMsgHB;
+        
+    }
+    
 }
+
 
 void setup() {
   // Inicializar puertos Serial y mySerial y sensores
@@ -454,6 +562,10 @@ void setup() {
   real_orbital_period =
   2 * PI *
   sqrt(pow(r,3)/(G*M));
+  timerMsgHT   = millis();
+  timerMsgDIST = millis() + 1000;
+  timerMsgORB  = millis() + 2000;
+  timerMsgHB   = millis() + 3000;
 }
 
 void loop() {

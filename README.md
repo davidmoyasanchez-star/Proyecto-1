@@ -22,12 +22,44 @@ En definitiva, la IA nos ha seguido ayudando a mejorar esta versión en comparac
 
 Protocolo de aplicación
 
-La comunicación entre la estación de tierra y el satélite se realiza mediante tramas de texto en codificación UTF-8 terminadas con un salto de línea (\n), utilizando los dos puntos (:) como separador de campos.
-Mensajes de Tierra a Satélite (Comandos):
-La estación de tierra envía órdenes con la estructura CÓDIGO:VALOR. El comando 1:0 detiene el envío de temperatura y humedad, mientras que 1:1 lo reanuda. El comando 2:<ángulo> posiciona el servomotor en el ángulo indicado (por ejemplo, 2:45). De forma análoga, 3:0 y 3:1 detienen o reanudan el envío de lecturas de distancia. Para configurar los tiempos de muestreo, 4:<ms> modifica el periodo de envío de temperatura y humedad en milisegundos, y 5:<ms> hace lo mismo para los sensores de distancia. Finalmente, 6:0 y 6:1 seleccionan si la media de temperatura se calcula en Tierra o en el Satélite respectivamente, y 7:<valor> fija el límite de temperatura en grados centígrados para disparar la alarma en modo satélite.
-Mensajes de Satélite a Tierra (Telemetría y Errores):
-En condiciones normales, el satélite envía periódicamente una trama de 17 campos separados por dos puntos con la siguiente estructura exacta: 1:T:<temp>:H:<hum>:D1:<dist1>:D2:<dist2>:M:<media>:X:<posx>:Y:<posy>:Z:<posz>, donde se transmiten la temperatura (T), la humedad (H), las lecturas de los dos sensores de distancia (D1 y D2), la media calculada a bordo (M) y las coordenadas orbitales (X, Y, Z). Por otro lado, si ocurre algún fallo o anomalía, el satélite envía una trama corta con el formato error:<código>: el código 1 indica error de lectura de temperatura o humedad; el 2 error general de lectura del satélite; el 3 error general de distancia (siendo 31 fallo en el sensor 1 y 32 en el sensor 2); el 4 avisa de que se ha superado el límite de temperatura; y el 5 indica un error de comunicación con el satélite.
+La comunicación entre la estación de tierra y el satélite utiliza tramas UTF-8 terminadas en salto de línea (\n), usando dos puntos (:) como separador y un checksum hexadecimal al final (*CS).
 
+Mensajes de Satélite a Tierra (Telemetría y Alertas)
+
+
+Prefijo / Formato	Descripción	Ejemplo
+T:<temp>:H:<hum>:M:<media>*CS
+	Envía temperatura (°C), humedad (%) y la media calculada a bordo.	T:24.50:H:55.00:M:24.10*A3
+D1:<dist1>:D2:<dist2>*CS
+	Envía la distancia (cm) de los sensores frontal y trasero.	D1:120:D2:85*4F
+X:<x>:Y:<y>:Z:<z>*CS
+	Envía las coordenadas orbitales del satélite (en km).	X:6771:Y:0:Z:0*1B
+HB*CS
+	Heartbeat (latido) periódico para confirmar que el satélite sigue activo.	HB*92
+error:<código>*CS
+	Alerta de fallo: 1 (DHT11), 31 (Distancia 1), 32 (Distancia 2), 4 (Temp. alta), 5 (Sin conexión).	error:4*E1
+
+
+Mensajes de Tierra a Satélite (Comandos)
+
+
+Comando	Parámetro	Función	Ejemplo
+1:<estado>
+	0 o 1	Detiene (0) o reanuda (1) el envío de temperatura y humedad.	1:0
+2:<ángulo>
+	0 a 180	Posiciona el servomotor del radar en el ángulo indicado (en grados).	2:90
+3:<estado>
+	0 o 1	Detiene (0) o reanuda (1) el envío de distancias.	3:1
+4:<periodo>
+	1000 a 60000	Modifica el intervalo de envío de temperatura/humedad (en ms).	4:5000
+5:<periodo>
+	1000 a 60000	Modifica el intervalo de envío de distancias (en ms).	5:2000
+6:<modo>
+	0 o 1	Selecciona cálculo de media en Tierra (0) o en Satélite (1).	6:1
+7:<límite>
+	Valor decimal	Fija la temperatura máxima (°C) para disparar la alarma.	7:30.5
+8:<estado>
+	0 o 1	Activa (1) o desactiva (0) la corrupción intencionada para probar el checksum.	8:1
 
 
 

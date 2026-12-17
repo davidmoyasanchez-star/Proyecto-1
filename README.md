@@ -20,46 +20,29 @@ Versión 3 - ¿Cómo hemos usado la IA?
 En esta tercera versión del proyecto la IA nos ha servido principalmente para mejorar exponencialmente la estética de la interfaz gráfica de Python, de manera que se aprovechara mucho mejor el espacio sobrante, que se viera mucho más organizada y con unos colores más amigables. La estética de la interfaz de esta versión 3 resulta mucho más clara y al usuario le resulta más fácil interactuar con ella ya que los botones y gráficas están más alineados y colocados. Además, en esta versión la IA nos ha ayudado a detectar errores en cuanto al movimiento orbital del satélite ya que algunas veces la gráfica quedaba congelada y también en cuanto a la filtración de comandos, alarmas y observaciones ya que al inicio de ese paso no se terminaba de filtrar todo como debía. 
 En definitiva, la IA nos ha seguido ayudando a mejorar esta versión en comparación con la anterior y ha sido una vez más un complemento eficaz y útil que nos ha ayudado a incrementar la calidad del proyecto en esta versión.
 
-Protocolo de aplicación
+## Protocolo de aplicación
 
-La comunicación entre la estación de tierra y el satélite utiliza tramas UTF-8 terminadas en salto de línea (\n), usando dos puntos (:) como separador y un checksum hexadecimal al final (*CS).
+La comunicación entre la estación de tierra y el satélite utiliza tramas UTF-8 terminadas en salto de línea (`\n`), usando dos puntos (`:`) como separador y un *checksum* hexadecimal al final (`*CS`).
 
-Mensajes de Satélite a Tierra (Telemetría y Alertas)
+### Mensajes de Satélite a Tierra (Telemetría y Alertas)
 
+| Prefijo / Formato | Descripción | Ejemplo |
+| :--- | :--- | :--- |
+| `T:<temp>:H:<hum>:M:<media>*CS` | Envía temperatura (°C), humedad (%) y la media calculada a bordo. | `T:24.50:H:55.00:M:24.10*A3` |
+| `D1:<dist1>:D2:<dist2>*CS` | Envía la distancia (cm) de los sensores frontal y trasero. | `D1:120:D2:85*4F` |
+| `X:<x>:Y:<y>:Z:<z>*CS` | Envía las coordenadas orbitales del satélite (en km). | `X:6771:Y:0:Z:0*1B` |
+| `HB*CS` | *Heartbeat* (latido) periódico para confirmar que el satélite sigue activo. | `HB*92` |
+| `error:<código>*CS` | Alerta de fallo: `1` (DHT11), `31` (Distancia 1), `32` (Distancia 2), `4` (Temp. alta), `5` (Sin conexión). | `error:4*E1` |
 
-Prefijo / Formato	Descripción	Ejemplo
-T:<temp>:H:<hum>:M:<media>*CS
-	Envía temperatura (°C), humedad (%) y la media calculada a bordo.	T:24.50:H:55.00:M:24.10*A3
-D1:<dist1>:D2:<dist2>*CS
-	Envía la distancia (cm) de los sensores frontal y trasero.	D1:120:D2:85*4F
-X:<x>:Y:<y>:Z:<z>*CS
-	Envía las coordenadas orbitales del satélite (en km).	X:6771:Y:0:Z:0*1B
-HB*CS
-	Heartbeat (latido) periódico para confirmar que el satélite sigue activo.	HB*92
-error:<código>*CS
-	Alerta de fallo: 1 (DHT11), 31 (Distancia 1), 32 (Distancia 2), 4 (Temp. alta), 5 (Sin conexión).	error:4*E1
+### Mensajes de Tierra a Satélite (Comandos)
 
-
-Mensajes de Tierra a Satélite (Comandos)
-
-
-Comando	Parámetro	Función	Ejemplo
-1:<estado>
-	0 o 1	Detiene (0) o reanuda (1) el envío de temperatura y humedad.	1:0
-2:<ángulo>
-	0 a 180	Posiciona el servomotor del radar en el ángulo indicado (en grados).	2:90
-3:<estado>
-	0 o 1	Detiene (0) o reanuda (1) el envío de distancias.	3:1
-4:<periodo>
-	1000 a 60000	Modifica el intervalo de envío de temperatura/humedad (en ms).	4:5000
-5:<periodo>
-	1000 a 60000	Modifica el intervalo de envío de distancias (en ms).	5:2000
-6:<modo>
-	0 o 1	Selecciona cálculo de media en Tierra (0) o en Satélite (1).	6:1
-7:<límite>
-	Valor decimal	Fija la temperatura máxima (°C) para disparar la alarma.	7:30.5
-8:<estado>
-	0 o 1	Activa (1) o desactiva (0) la corrupción intencionada para probar el checksum.	8:1
-
-
-
+| Comando | Parámetro | Función | Ejemplo |
+| :--- | :--- | :--- | :--- |
+| `1:<estado>` | `0` o `1` | Detiene (`0`) o reanuda (`1`) el envío de temperatura y humedad. | `1:0` |
+| `2:<ángulo>` | `0` a `180` | Posiciona el servomotor del radar en el ángulo indicado (en grados). | `2:90` |
+| `3:<estado>` | `0` o `1` | Detiene (`0`) o reanuda (`1`) el envío de distancias. | `3:1` |
+| `4:<periodo>` | `1000` a `60000` | Modifica el intervalo de envío de temperatura/humedad (en ms). | `4:5000` |
+| `5:<periodo>` | `1000` a `60000` | Modifica el intervalo de envío de distancias (en ms). | `5:2000` |
+| `6:<modo>` | `0` o `1` | Selecciona cálculo de media en Tierra (`0`) o en Satélite (`1`). | `6:1` |
+| `7:<límite>` | Valor decimal | Fija la temperatura máxima (°C) para disparar la alarma. | `7:30.5` |
+| `8:<estado>` | `0` o `1` | Activa (`1`) o desactiva (`0`) la corrupción intencionada para probar el *checksum*. | `8:1` |

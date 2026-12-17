@@ -20,6 +20,10 @@ Versión 3 - ¿Cómo hemos usado la IA?
 En esta tercera versión del proyecto la IA nos ha servido principalmente para mejorar exponencialmente la estética de la interfaz gráfica de Python, de manera que se aprovechara mucho mejor el espacio sobrante, que se viera mucho más organizada y con unos colores más amigables. La estética de la interfaz de esta versión 3 resulta mucho más clara y al usuario le resulta más fácil interactuar con ella ya que los botones y gráficas están más alineados y colocados. Además, en esta versión la IA nos ha ayudado a detectar errores en cuanto al movimiento orbital del satélite ya que algunas veces la gráfica quedaba congelada y también en cuanto a la filtración de comandos, alarmas y observaciones ya que al inicio de ese paso no se terminaba de filtrar todo como debía. 
 En definitiva, la IA nos ha seguido ayudando a mejorar esta versión en comparación con la anterior y ha sido una vez más un complemento eficaz y útil que nos ha ayudado a incrementar la calidad del proyecto en esta versión.
 
+Video Versión 4 (final): 
+
+Versión 4 - ¿Cómo hemos usado la IA? En esta cuarta y última versión del proyecto la IA nos ha ayudado a pulir los detalles finales solicitados en la retroalimentación y a dar un salto de calidad al sistema. Nos ha servido para organizar el protocolo de aplicación en tablas claras y compactas dentro del README, integrar la representación orbital 3D dentro de la interfaz gráfica principal mediante pestañas seleccionables y añadir comentarios aclaratorios en todas las funciones de Python y Arduino. Gracias a este proceso hemos aprendido a estructurar mejor la documentación técnica de un repositorio y a gestionar múltiples gráficas incrustadas en Tkinter sin bloquear la recepción de datos en tiempo real.
+
 ## Protocolo de aplicación
 
 La comunicación entre la estación de tierra y el satélite utiliza tramas UTF-8 terminadas en salto de línea (`\n`), usando dos puntos (`:`) como separador y un *checksum* hexadecimal al final (`*CS`).

@@ -29,7 +29,7 @@ Versión 3 - ¿Cómo hemos usado la IA?
 En esta tercera versión del proyecto la IA nos ha servido principalmente para mejorar exponencialmente la estética de la interfaz gráfica de Python, de manera que se aprovechara mucho mejor el espacio sobrante, que se viera mucho más organizada y con unos colores más amigables. La estética de la interfaz de esta versión 3 resulta mucho más clara y al usuario le resulta más fácil interactuar con ella ya que los botones y gráficas están más alineados y colocados. Además, en esta versión la IA nos ha ayudado a detectar errores en cuanto al movimiento orbital del satélite ya que algunas veces la gráfica quedaba congelada y también en cuanto a la filtración de comandos, alarmas y observaciones ya que al inicio de ese paso no se terminaba de filtrar todo como debía. 
 En definitiva, la IA nos ha seguido ayudando a mejorar esta versión en comparación con la anterior y ha sido una vez más un complemento eficaz y útil que nos ha ayudado a incrementar la calidad del proyecto en esta versión.
 
-Video Versión 4 (final): 
+Video Versión 4 (final): https://www.canva.com/design/DAHeSq86MB8/D7JF5dBJ4715Gl5XhYlZeA/edit
 
 **Mejoras Versión 4 (Final):** Incorporación de funcionalidades avanzadas y rediseño integral: sistema autónomo de seguimiento solar (paneles con doble sensor LDR y servomotor), representación orbital 3D sobre una Tierra con relieve, nubes y atmósfera, simulación de corrupción de tramas (`comando 8`) para pruebas de *checksum* e interfaz gráfica estilo centro de control espacial con paneles integrados en tiempo real.
 

@@ -358,42 +358,58 @@ def reception():
                     Temperaturas.append(temp)
 
                     # Calcular la media dependiendo del modo
-                    if modo_calculo == "TIERRA":
+                    if (modo_calculo == "TIERRA"):
+                        ultimas=Temperaturas[-10:]
+                        if (len(ultimas)>0):
+                            media_actual =sum (ultimas)/len(ultimas)
+                            Medias_Temp.append(media_actual)
+                            consola(
+                                                    f"Temperatura={temp}°C "
+                                                    f"Humedad={hum}% "
+                                                    f"Media={media_sat:.2f}"
+                                                )
 
-                        ultimas = Temperaturas[-10:]
-
-                        media_actual = sum(ultimas) / len(ultimas)
-
+                    elif (modo_calculo=="SATELITE"):
+                        media_actual=float(trozos[5].strip())
                         Medias_Temp.append(media_actual)
+                        consola(
+                                                f"Temperatura={temp}°C "
+                                                f"Humedad={hum}% "
+                                                f"Media={media_actual:.2f}"
+                                            )
 
-                    elif modo_calculo == "SATELITE":
+                    if (media_actual is not None) or (media_sat is not None):
+                        if (media_actual>limite_alarma):
+                            contador_alarma = contador_alarma+1
+                            if contador_alarma >= 3:
+                                registrar_evento("ALARMA", f"Temperatura excesiva: media {media_actual:.2f} > {limite_alarma}")
+                                alarma_activa = True
+                        else: 
+                            contador_alarma=0
+                            alarma_activa=False
+                    else:
+                        contador_alarma=0
+                        alarma_activa=False
 
-                        media_actual = media_sat
-
-                        Medias_Temp.append(media_actual)
-
-                    # Mostrar los datos recibidos
-                    consola(
-                        f"Temperatura={temp}°C "
-                        f"Humedad={hum}% "
-                        f"Media={media_actual:.2f}"
-                    )
-
-                    # Comprobar alarma de temperatura
-                    if media_actual > limite_alarma:
+                    if (media_sat > limite_alarma) or (media_actual > limite_alarma):
 
                         contador_alarma += 1
 
-                        if contador_alarma >= 3 and not alarma_activa:
+                        if contador_alarma >= 3:
 
                             alarma_activa = True
-
-                            registrar_evento(
-                                "ALARMA",
-                                f"Temperatura excesiva: media "
-                                f"{media_actual:.2f} > {limite_alarma}"
-                            )
-
+                            if (modo_calculo == "TIERRA"):
+                                registrar_evento(
+                                    "ALARMA",
+                                    f"Media {media_actual:.2f} > "
+                                    f"{limite_alarma}"
+                                )
+                            elif (modo_calculo == "SATELITE"):
+                                registrar_evento(
+                                    "ALARMA",
+                                    f"Media {media_sat:.2f} > "
+                                    f"{limite_alarma}"
+                                )
                     else:
 
                         contador_alarma = 0
@@ -919,93 +935,47 @@ def fijar_limite():
 # GRAFICA TEMPERATURA
 
 def Grafica_temp():
-
     global i, i_media
-
+    #Gráfica de temperaturas instantáneas
     if len(Temperaturas) > i:
-
         eje_x.append(i)
 
-        axT.clear()
-
-        axT.set_title(
-            "Grafica de Temperatura",
-            color="white"
-        )
-
-        axT.set_ylabel(
-            "Temperatura (°C)",
-            color="white"
-        )
-
-        axT.plot(
-            eje_x,
-            Temperaturas[:len(eje_x)],
-            marker=".",
-            color="#38bdf8"
-        )
+        axT.clear()  # limpiar la gráfica
+        axT.set_title("Grafica de Temperatura", color="white")
+        axT.set_ylabel("Temperatura (°C)", color="white")
+        axT.plot(eje_x, Temperaturas[:len(eje_x)], marker=".", color="#38bdf8")
 
         axT.set_facecolor("#0f172a")
         figT.patch.set_facecolor(BG_PANEL)
-
         axT.tick_params(colors="white")
-
         for spine in axT.spines.values():
             spine.set_color("white")
 
-        canvas1.draw()
-
+        canvas1.draw()  # actualizar la gráfica incrustada
         i += 1
 
+    #Gráfica de la media de los últimos 10 valores
     if len(Medias_Temp) > i_media:
-
         eje_x_media.append(i_media)
 
-        axM.clear()
+        axM.clear()  # limpiar la gráfica anterior
+        axM.set_title(f"Media 10 últimas ({modo_calculo})", color="white")
+        axM.set_ylabel("Media (°C)", color="white")
 
-        axM.set_title(
-            f"Media 10 últimas ({modo_calculo})",
-            color="white"
-        )
+        # Dibujamos la evolución de la media en azul
+        axM.plot(eje_x_media, Medias_Temp[:len(eje_x_media)], marker="o", markersize=3, color="blue", label="Media")
 
-        axM.set_ylabel(
-            "Media (°C)",
-            color="white"
-        )
-
-        axM.plot(
-            eje_x_media,
-            Medias_Temp[:len(eje_x_media)],
-            marker="o",
-            markersize=3,
-            color="blue",
-            label="Media"
-        )
-
-        axM.axhline(
-            y=limite_alarma,
-            color="darkred",
-            linestyle="--",
-            linewidth=1.2,
-            label="Límite"
-        )
-
-        axM.legend(
-            loc="upper left",
-            fontsize=7
-        )
+        # Dibujamos una línea horizontal discontinua en el valor límite de alarma
+        axM.axhline(y=limite_alarma, color="darkred", linestyle="--", linewidth=1.2, label="Límite")
+        axM.legend(loc="upper left", fontsize=7)  # Leyenda pequeña para distinguir las líneas
 
         axM.set_facecolor("#0f172a")
-
         figM.patch.set_facecolor(BG_PANEL)
-
         axM.tick_params(colors="white")
-
         for spine in axM.spines.values():
             spine.set_color("white")
 
-        canvas3.draw()
-
+        canvas3.draw() # actualizar la gráfica incrustada
         i_media += 1
 
     window.after(500, Grafica_temp)

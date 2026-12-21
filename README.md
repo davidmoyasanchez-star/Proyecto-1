@@ -3,6 +3,8 @@
 Foto de grupo:
 
 
+
+
 Adjuntamos por aquí los archivos con los códigos de toda la versión 1, versión 2, versión 3 y versión 4 (final) y los vídeos de explicación.
 
 Video Versión 1: https://canva.link/z9g60m5nj7srof8

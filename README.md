@@ -1,9 +1,7 @@
 ¡Bienvenidos! Somos el grupo 5 constituido por David Moya Sánchez, Laia Clua Fité y Max Domínguez Bolaños.
 
 Foto de grupo:
-
-
-
+<img width="5120" height="3330" alt="WhatsApp Image 2026-12-21 at 09 50 01" src="https://github.com/user-attachments/assets/e17c1485-a279-4fba-9ea8-55f5d9a3fa0c" />
 
 Adjuntamos por aquí los archivos con los códigos de toda la versión 1, versión 2, versión 3 y versión 4 (final) y los vídeos de explicación.
 
